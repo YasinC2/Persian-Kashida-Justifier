@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>
+            ابزار کشیده‌سازی و justify متن فارسی
+            |
+            Persian Kashida Justifier
+        </title>
+        <link rel="shortcut icon" href="favicon.svg" type="image/svg+xml">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
+
+        <!-- Tailwind CDN برای پروتوتایپ -->
+        <script src="https://cdn.tailwindcss.com"></script>
+
+        <style>
+            body {
+                font-family: Vazirmatn, "Vazir", "Tahoma", Arial, Helvetica, sans-serif;
+            }
+
+            /* سبک‌های مخصوص نمایش متن خروجی */
+            .output-box {
+                min-height: 160px;
+                white-space: pre-wrap;
+                word-break: break-word;
+                font-size: 18px;
+                line-height: 1.6;
+                direction: rtl;
+                text-align: justify;
+                /* برای نمای ظاهری */
+            }
+
+            /* مخفی برای اندازه‌گیری متن */
+            .measure {
+                position: absolute;
+                visibility: hidden;
+                white-space: pre;
+                pointer-events: none;
+                left: -9999px;
+                top: -9999px;
+            }
+
+            #log {
+                line-height: 0.7;
+            }
+        </style>
+    </head>
+
+    <body class="bg-slate-50 text-slate-800 min-h-screen p-6">
+
+        <div class="max-w-4xl mx-auto">
+            <header class="mb-6">
+                <h1 class="text-2xl font-semibold mb-1">ابزار کشیده‌سازی و justify متن فارسی</h1>
+                <p class="text-sm text-slate-600">
+                    سه روش:
+                    <br>
+                    (a) پر کردن فضای انتهای خط با کشیده
+                    |
+                    (b) براساس تعداد کاراکتر در خط
+                    |
+                    (c) براساس تعداد کلمه در هر خط
+                </p>
+            </header>
+
+            <main class="grid grid-cols-1 gap-6">
+                <section class="bg-white p-4 rounded shadow-sm">
+                    <label class="block text-sm font-medium mb-2">متن ورودی (فارسی)</label>
+                    <textarea id="inputText" dir="rtl" lang="fa" class="w-full h-40 p-3 border rounded resize-vertical" placeholder="متن فارسی را اینجا وارد کنید...">لورم ایپسوم متن ساختگی با تولید سادگی نامفهوم از صنعت چاپ و با استفاده از طراحان گرافیک است چاپگرها و متون بلکه روزنامه و مجله در ستون و سطرآنچنان که لازم است و برای شرایط فعلی تکنولوژی مورد نیاز و کاربردهای متنوع با هدف بهبود ابزارهای کاربردی می باشد</textarea>
+                </section>
+
+                <section class="bg-white p-4 rounded shadow-sm grid md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">روش</label>
+                        <select id="mode" class="w-full p-2 border rounded">
+                            <option value="a" selected>a — پر کردن فضای انتهای خط با کشیده (عرض)</option>
+                            <option value="b">b — نگهداری تعداد کاراکتر در هر خط (کاراکتر)</option>
+                            <option value="c">c — نگهداری تعداد کلمه در هر خط (کلمه)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-2">فعال‌سازی کشیده (Kashida)</label>
+                        <div class="flex items-center gap-3">
+                            <label class="inline-flex items-center"><input id="kashidaEnabled" type="checkbox" checked class="h-4 w-4" /><span class="mr-2 text-sm">فعال</span></label>
+                            <label class="inline-flex items-center"><input id="preservePunct" type="checkbox" class="h-4 w-4" /><span class="mr-2 text-sm">حفظ علائم نگارشی در انتهای کلمه (برچسب)</span></label>
+                        </div>
+                    </div>
+
+                    <!-- تنظیمات مخصوص حالت a -->
+                    <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div id="a-settings" class="p-3 border rounded hidden">
+                            <label class="block text-sm font-medium mb-1">هدف عرض خط (px)</label>
+                            <div class="flex gap-2">
+                                <input id="targetPx" type="number" value="600" min="100" class="p-2 border rounded w-full" />
+                                <button id="useContainerWidth" class="px-3 py-2 bg-slate-100 rounded border hidden">استفاده از عرض کادر خروجی</button>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1 hidden">اگر از عرض کادر خروجی استفاده کنید اپ به‌طور خودکار عرض را اندازه می‌گیرد.</p>
+                        </div>
+
+                        <!-- تنظیمات مخصوص حالت b -->
+                        <div id="b-settings" class="p-3 border rounded hidden">
+                            <label class="block text-sm font-medium mb-1">حداکثر تعداد کاراکتر در هر خط</label>
+                            <input id="charsPerLine" type="number" value="40" min="5" class="p-2 border rounded w-full" />
+                            <p class="text-xs text-slate-500 mt-1">کلمات شکسته نمی‌شوند؛ اگر خط کوتاه‌تر باشد (کمتر از مقدار) کشیده اضافه می‌شود.</p>
+                        </div>
+
+                        <!-- تنظیمات مخصوص حالت c -->
+                        <div id="c-settings" class="p-3 border rounded">
+                            <label class="block text-sm font-medium mb-1">تعداد کلمه در هر خط</label>
+                            <input id="wordsPerLine" type="number" value="7" min="1" class="p-2 border rounded w-full" />
+                            <p class="text-xs text-slate-500 mt-1">هر N کلمه در یک خط قرار می‌گیرد.</p>
+
+                            <!-- جدید: نادیده گرفتن کلمات کوتاه -->
+                            <label class="block text-sm font-medium mt-3 mb-1">نادیده گرفتن کلمات کوتاه</label>
+                            <div class="flex items-center gap-2 mb-1">
+                                <label class="inline-flex items-center">
+                                    <input id="ignoreShortWords" type="checkbox" class="h-4 w-4" />
+                                    <span class="mr-2 text-sm">فعال</span>
+                                </label>
+                                <input id="minWordLengthForC" type="number" value="3" min="1" class="p-2 border rounded w-16" />
+                                <span class="text-xs text-slate-500">حداقل طول کلمه برای شمارش</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">کلمات کوتاه‌تر از این مقدار در شمارش لحاظ نمی‌شوند (روش c).</p>
+                        </div>
+
+                        <div class="p-3 border rounded">
+                            <label class="block text-sm font-medium mb-1">حداکثر کشیده در هر کلمه (برای جلوگیری از اضافه‌بار)</label>
+                            <input id="maxKashidaPerWord" type="number" value="3" min="0" class="p-2 border rounded w-full" />
+                            <p class="text-xs text-slate-500 mt-1">اگر 0 شود، کشیده اضافه نخواهد شد.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bg-white p-4 rounded shadow-sm">
+                    <div class="flex gap-3 mb-3">
+                        <button id="processBtn" class="px-4 py-2 bg-emerald-500 text-white rounded shadow">اجرا کن</button>
+                        <button id="clearBtn" class="px-4 py-2 bg-slate-200 rounded">پاک‌سازی خروجی</button>
+                        <button id="copyBtn" class="px-4 py-2 bg-sky-500 text-white rounded">کپی خروجی</button>
+                    </div>
+
+                    <label class="block text-sm font-medium mb-2">خروجی</label>
+                    <div id="output" class="output-box p-4 border rounded bg-white" contenteditable="true" spellcheck="false"></div>
+                    <div id="log" class="mt-3 text-xs text-slate-600"></div>
+                </section>
+            </main>
+        </div>
+
+        <a href="https://github.com/YasinC2/Persian-Kashida-Justifier" aria-label="View source on GitHub" title="View source on GitHub" target="_blank" style="position: absolute;width: 60px;height: 60px;display: inline-block;clip-path: polygon(100% 0%, 0% 0%, 100% 100%);top: 0;right: 0;bottom: auto;left: auto;background-color: transparent;background-repeat: no-repeat;background-position: center center;background-size: 100% 100%;text-decoration: none">
+            <svg width="60" height="60" viewBox="0 0 21.147 21.147" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" fill="#000000" aria-hidden="true" focusable="false">
+                <g transform="rotate(0 10.5735 10.5735)">
+                    <path d="M21.147 0H0l9.535 9.535c.024-.025.1-.03.125-.059.258-.23.502-.48.737-.735-.116-.084-.234-.168-.338-.268-.284-.247-.509-.585-.537-.969-.05-.352.178-.652.223-.99.049-.225-.018-.45-.027-.675-.015-.072.03-.167.115-.142.243.091.37.36.402.604.064.354-.12.7-.047 1.054.068.407.423.699.792.843.18-.122.378-.231.597-.259.032-.013.116.008.116-.017-.39-.488-.72-1.073-.725-1.714-.013-.672.348-1.289.8-1.76.377-.44.928-.72 1.505-.763.071-.057.104-.17.164-.247.208-.274.472-.516.785-.665.078-.049.169-.091.229.006.265.28.39.659.494 1.021.04.115.038.253.099.355.344.213.678.445.959.738.316.3.604.63.827 1.005.048.098.108.176.227.173.427.102.877.225 1.212.525.032.035.088.078.073.132a2.064 2.064 0 0 1-.967 1.044c-.009.39-.147.774-.368 1.093a3.65 3.65 0 0 1-1.186 1.002 2.012 2.012 0 0 1-1.067.221c-.608-.029-1.148-.366-1.618-.726a1.283 1.283 0 0 1-.234.666c-.421.479-.896.909-1.322 1.383-.038.022-.029.093-.052.117l9.62 9.619z" />
+                </g>
+            </svg>
+        </a>
+
+        <!-- عنصر مخفی برای اندازه‌گیری متن (برای روش a) -->
+        <div id="measurer" class="measure"></div>
+
+        <script>
+            /*
+              Kashida Justifier (vanilla JS)
+              - Modes: a, b, c
+              - RTL Persian aware
+              - Comments included
+            */
+
+            (function () {
+                // DOM refs
+                const input = document.getElementById('inputText');
+                const output = document.getElementById('output');
+                const processBtn = document.getElementById('processBtn');
+                const copyBtn = document.getElementById('copyBtn');
+                const clearBtn = document.getElementById('clearBtn');
+                const modeSel = document.getElementById('mode');
+                const aSettings = document.getElementById('a-settings');
+                const bSettings = document.getElementById('b-settings');
+                const cSettings = document.getElementById('c-settings');
+                const targetPxInput = document.getElementById('targetPx');
+                const useContainerWidthBtn = document.getElementById('useContainerWidth');
+                const charsPerLineInput = document.getElementById('charsPerLine');
+                const wordsPerLineInput = document.getElementById('wordsPerLine');
+                const ignoreShortWordsCheck = document.getElementById('ignoreShortWords'); // جدید
+                const minWordLengthForC = document.getElementById('minWordLengthForC');     // جدید
+                const kashidaEnabledCheck = document.getElementById('kashidaEnabled');
+                const preservePunctCheck = document.getElementById('preservePunct');
+                const logBox = document.getElementById('log');
+                const measurer = document.getElementById('measurer');
+                const maxKashidaPerWord = document.getElementById('maxKashidaPerWord');
+
+                // قوانین: حروفی که می‌توان بعدشان کشیده گذاشت
+                // const eligibleLetters = new Set(['ا', 'ب', 'پ', 'ت', 'ث', 'ج', 'چ', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'ژ', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ک', 'گ', 'ل', 'م', 'ن', 'ه', 'ی', 'ئ', 'ؤ']);
+                const eligibleLetters = new Set(['ب', 'پ', 'ت', 'ث', 'ج', 'چ', 'ح', 'خ', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ک', 'گ', 'ل', 'م', 'ن', 'ه', 'ی', 'ئ']);
+                // نکته: برخی حروف (مانند د، ذ، ر، ز، ژ) در رسم‌الخط فارسی معمولاً کشیده‌پذیر نیستند؛ در صورت نیاز می‌توانید آنها را از مجموعه حذف کنید.
+                // نشانه‌های نگارشی انتهای کلمه که باید از بررسی حذف (یا حفظ) شوند
+                const trailingPunct = new Set(['.', '.', ',', ':', ';', '!', '?', '،', '؛', ')', ']', '}', '»', '"', "'", '”', '’', '-', '—']);
+
+                // helpers
+                function isPunct(ch) { return trailingPunct.has(ch); }
+
+                function stripTrailingPunct(word) {
+                    if (!word) return { core: '', trailing: '' };
+                    let i = word.length - 1;
+                    let trailing = '';
+                    while (i >= 0 && isPunct(word[i])) {
+                        trailing = word[i] + trailing;
+                        i--;
+                    }
+                    return { core: word.slice(0, i + 1), trailing: trailing };
+                }
+
+                function insertKashidaOnce(word, maxPerWord = 1) {
+                    // اضافه‌کردن یک کَشیده پس از اولین حرف مجاز که **آخر کلمه نباشد**
+                    const { core, trailing } = stripTrailingPunct(word);
+                    if (!core) return word;
+                    const chars = Array.from(core);
+                    let inserted = 0;
+                    for (let i = 0; i < chars.length - 1 && inserted < maxPerWord; i++) {
+                        const ch = chars[i];
+                        if (eligibleLetters.has(ch)) {
+                            chars[i] = ch + 'ـ';
+                            inserted++;
+                            break;
+                        }
+                    }
+                    if (inserted === 0) return word;
+                    return chars.join('') + trailing;
+                }
+
+                function insertKashidaMany(word, count, maxPerWord = 3) {
+                    // سعی کن count تا کشیده را به صورت چرخه‌ای بین موقعیت‌های مجاز قرار دهی
+                    const { core, trailing } = stripTrailingPunct(word);
+                    if (!core) return word;
+                    const chars = Array.from(core);
+                    const positions = [];
+                    for (let i = 0; i < chars.length - 1; i++) {
+                        if (eligibleLetters.has(chars[i])) positions.push(i);
+                    }
+                    if (positions.length === 0) return word;
+                    let placed = 0;
+                    let posIndex = 0;
+                    // محدودیت برای هر کلمه
+                    const maxAllowed = Math.max(0, Math.min(maxPerWord, Math.floor(count)));
+                    while (placed < count && placed < maxAllowed) {
+                        const p = positions[posIndex % positions.length];
+                        chars[p] = chars[p] + 'ـ';
+                        placed++;
+                        posIndex++;
+                    }
+                    return chars.join('') + trailing;
+                }
+
+                // اندازه‌گیری عرض متن: می‌سازیم measurer با همان استایل خروجی و اندازه‌گیری offsetWidth
+                function measureTextWidth(text, fontSizePx = 18, fontFamily = null) {
+                    measurer.style.fontSize = fontSizePx + 'px';
+                    if (fontFamily) measurer.style.fontFamily = fontFamily;
+                    measurer.textContent = text;
+                    return measurer.getBoundingClientRect().width;
+                }
+
+                // پاکسازی لاگ
+                function log(msg) {
+                    const time = new Date().toLocaleTimeString();
+                    // logBox.textContent += `\n[${time}] ${msg}\n`;
+                    logBox.innerText += `\n[${time}] ${msg}\n`;
+                    // autoscroll
+                    logBox.scrollTop = logBox.scrollHeight;
+                }
+
+                // نمایش/مخفی تنظیمات بر اساس مد
+                function refreshUiForMode() {
+                    const m = modeSel.value;
+                    aSettings.classList.toggle('hidden', m !== 'a');
+                    bSettings.classList.toggle('hidden', m !== 'b');
+                    cSettings.classList.toggle('hidden', m !== 'c');
+                }
+
+                modeSel.addEventListener('change', refreshUiForMode);
+                refreshUiForMode();
+
+                // دکمه: استفاده از عرض خروجی
+                useContainerWidthBtn.addEventListener('click', function () {
+                    const w = output.getBoundingClientRect().width;
+                    targetPxInput.value = Math.round(w);
+                    log(`عرض کادر خروجی (${w.toFixed(0)} px) در هدف قرار گرفت.`);
+                });
+
+                // اصلی‌ترین تابع: پردازش سه روش
+                function processAll() {
+                    logBox.textContent = ''; // clear log
+                    const src = input.value.trim();
+                    if (!src) {
+                        output.textContent = '';
+                        log('متن ورودی خالی است.');
+                        return;
+                    }
+                    const mode = modeSel.value;
+                    const kashidaEnabled = kashidaEnabledCheck.checked;
+                    const preservePunct = preservePunctCheck.checked;
+                    const maxPerWord = Math.max(0, parseInt(maxKashidaPerWord.value || '3', 10));
+
+                    if (mode === 'c') {
+                        const N = Math.max(1, parseInt(wordsPerLineInput.value || '7', 10));
+                        const ignoreShort = ignoreShortWordsCheck.checked; // جدید
+                        const minLen = Math.max(1, parseInt(minWordLengthForC.value || '3', 10)); // جدید
+                        const res = methodC(src, N, kashidaEnabled, preservePunct, maxPerWord, ignoreShort, minLen);
+                        output.textContent = res;
+                        log(`روش c اجرا شد — هر خط ${N} کلمه. خطوط: ${res.split('\n').length}`);
+                    } else if (mode === 'b') {
+                        const charsTarget = Math.max(2, parseInt(charsPerLineInput.value || '40', 10));
+                        const res = methodB(src, charsTarget, kashidaEnabled, preservePunct, maxPerWord);
+                        output.textContent = res;
+                        log(`روش b اجرا شد — هدف ${charsTarget} کاراکتر در هر خط.`);
+                    } else {
+                        // mode a
+                        let targetPx = Math.max(50, parseInt(targetPxInput.value || '600', 10));
+                        // use container width if asked (already placed via button) — we trust the input
+                        const res = methodA(src, targetPx, kashidaEnabled, preservePunct, maxPerWord);
+                        output.textContent = res;
+                        log(`روش a اجرا شد — هدف عرض ${targetPx}px.`);
+                    }
+                }
+
+                // // روش c: هر N کلمه در خط (بدون chunking)
+                // function methodC(text, wordsPerLine, kashidaEnabled, preservePunct, maxPerWord) {
+                //     // پاراگرف‌ها را حفظ کن
+                //     const paragraphs = text.split(/\n\s*\n/);
+                //     const outParas = [];
+                //     for (let p = 0; p < paragraphs.length; p++) {
+                //         const para = paragraphs[p].trim();
+                //         if (!para) { outParas.push(''); continue; }
+                //         const words = para.split(/\s+/);
+                //         const lines = [];
+                //         for (let i = 0; i < words.length; i += wordsPerLine) {
+                //             const group = words.slice(i, i + wordsPerLine);
+                //             if (kashidaEnabled && group.length > 1) {
+                //                 for (let j = 0; j < group.length - 1; j++) {
+                //                     group[j] = insertKashidaOnce(group[j], maxPerWord);
+                //                 }
+                //             }
+                //             lines.push(group.join(' '));
+                //         }
+                //         outParas.push(lines.join('\n'));
+                //         log(`پاراگراف ${p}: ${words.length} کلمه → ${Math.ceil(words.length / wordsPerLine)} خط`);
+                //     }
+                //     return outParas.join('\n\n');
+                // }
+
+                // روش c: هر N کلمه در خط (بدون chunking)
+                function methodC(text, wordsPerLine, kashidaEnabled, preservePunct, maxPerWord, ignoreShort, minLen) {
+                    // پاراگرف‌ها را حفظ کن
+                    const paragraphs = text.split(/\n\s*\n/);
+                    const outParas = [];
+                    for (let p = 0; p < paragraphs.length; p++) {
+                        const para = paragraphs[p].trim();
+                        if (!para) { outParas.push(''); continue; }
+                        const words = para.split(/\s+/);
+                        const lines = [];
+                        let currentLine = [];
+                        let count = 0;
+
+                        for (let w of words) {
+                            currentLine.push(w);
+
+                            // فقط کلمات بالای minLen در شمارش لحاظ می‌شوند
+                            const effectiveLen = stripTrailingPunct(w).core.length;
+                            if (!ignoreShort || effectiveLen >= minLen) {
+                                count++;
+                            }
+
+                            if (count >= wordsPerLine) {
+                                if (kashidaEnabled && currentLine.length > 1) {
+                                    for (let j = 0; j < currentLine.length - 1; j++) {
+                                        currentLine[j] = insertKashidaOnce(currentLine[j], maxPerWord);
+                                    }
+                                }
+                                lines.push(currentLine.join(' '));
+                                currentLine = [];
+                                count = 0;
+                            }
+                        }
+
+                        if (currentLine.length > 0) {
+                            lines.push(currentLine.join(' '));
+                        }
+
+                        outParas.push(lines.join('\n'));
+                        log(`پاراگراف ${p}: ${words.length} کلمه → ${lines.length} خط (روش c)`);
+                    }
+                    return outParas.join('\n\n');
+                }
+
+
+                // روش b: براساس تعداد کاراکتر (بدون شکستن کلمات). سپس با کشیده تفاوت را پر می‌کنیم.
+                function methodB(text, charsTarget, kashidaEnabled, preservePunct, maxPerWord) {
+                    const paragraphs = text.split(/\n\s*\n/);
+                    const outParas = [];
+                    for (let p = 0; p < paragraphs.length; p++) {
+                        const para = paragraphs[p].trim();
+                        if (!para) { outParas.push(''); continue; }
+                        const words = para.split(/\s+/);
+                        const lines = [];
+                        let cur = [];
+                        let curLen = 0;
+                        for (let w of words) {
+                            const wlen = w.length;
+                            // if adding this word would exceed limit and current has at least one word -> flush
+                            if (cur.length > 0 && (curLen + 1 + wlen) > charsTarget) {
+                                // flush current line
+                                let line = cur.join(' ');
+                                // if shorter than charsTarget, try inserting kashida to reach charsTarget
+                                if (kashidaEnabled && line.length < charsTarget) {
+                                    const needed = charsTarget - line.length;
+                                    line = fillLineWithKashida(line, needed, maxPerWord);
+                                    log(`خط پر شد: نیاز=${needed} کاراکتر -> بعد از کشیده طول=${line.length}`);
+                                }
+                                lines.push(line);
+                                // reset current
+                                cur = [w];
+                                curLen = wlen;
+                            } else {
+                                // add to current (possibly first)
+                                if (cur.length === 0) {
+                                    cur.push(w);
+                                    curLen = wlen;
+                                } else {
+                                    cur.push(w);
+                                    curLen += 1 + wlen; // +1 برای space
+                                }
+                            }
+                        }
+                        // flush last
+                        if (cur.length > 0) {
+                            let line = cur.join(' ');
+                            if (kashidaEnabled && line.length < charsTarget) {
+                                const needed = charsTarget - line.length;
+                                line = fillLineWithKashida(line, needed, maxPerWord);
+                                log(`خط آخر پاراگراف ${p} نیاز=${needed} -> پس از کشیده طول=${line.length}`);
+                            }
+                            lines.push(line);
+                        }
+                        outParas.push(lines.join('\n'));
+                        log(`پاراگراف ${p}: ${words.length} کلمه → ${lines.length} خط`);
+                    }
+                    return outParas.join('\n\n');
+                }
+
+                // پر کردن یک خط با تعداد مشخصی کشیده (count)؛ توزیع بین کلمات و درون کلمه (حفظ کلمات)
+                function fillLineWithKashida(line, needed, maxPerWord) {
+                    if (needed <= 0) return line;
+                    const words = line.split(' ');
+                    // ابتدا سعی کن یک کشیده به ازای هر نیاز به ازای کلمه اول تا جایی که می‌شود اضافه کنیم (چرخه ای)
+                    let placed = 0;
+                    let i = 0;
+                    // برای جلوگیری از loop بی‌نهایت محدودیت قرار می‌دهیم
+                    const maxAttempts = Math.max(20, needed * 5);
+                    let attempts = 0;
+                    while (placed < needed && attempts < maxAttempts) {
+                        const idx = i % words.length;
+                        const before = words[idx];
+                        const after = insertKashidaMany(before, 1, maxPerWord); // اضافه یک کشیده در کلمه idx
+                        if (after !== before) {
+                            words[idx] = after;
+                            placed++;
+                        }
+                        i++;
+                        attempts++;
+                        // اگر هیچکدام از کلمات تغییر نکرد (هیچ موقعیت مجازی وجود ندارد) شکستن
+                        if (attempts > words.length && placed === 0) break;
+                    }
+                    return words.join(' ');
+                }
+
+                // روش a: اندازه‌گیری عرض رندر شده و اضافه کردن کشیده تا عرض هدف پر شود.
+                // الگوریتم:
+                //  - هر پاراگراف را به کلمات تقسیم می‌کنیم و خط‌چین می‌زنیم بر اساس اینکه اضافه کردن کلمه بعدی عرض را بیشتر از target کند.
+                //  - وقتی خط بسته شد، اگر کوتاه‌تر است، مقدار پیکسلِ کم را محاسبه می‌کنیم و سعی می‌کنیم با اضافه کردن کشیده (هر کشیده یک کاراکتر) آن را پر کنیم.
+                //  - برای تبدیل کم پیکسل به تعداد کشیده تقریبی، ما یک کشیده را اندازه می‌گیریم (عرض یک 'ـ' با فونت جاری).
+                //  - سپس بین کلمات/حروف قابل قبول توزیع می‌کنیم.
+                function methodA(text, targetPx, kashidaEnabled, preservePunct, maxPerWord) {
+                    const fontSize = 18; // مطابق CSS
+                    // تنظیم measurer style مشابه output
+                    const outFont = window.getComputedStyle(output).fontFamily || null;
+                    measurer.style.fontFamily = outFont;
+                    measurer.style.fontSize = fontSize + 'px';
+
+                    const paragraphs = text.split(/\n\s*\n/);
+                    const outParas = [];
+
+                    // پیش‌محاسبه عرض کشیده واحد (می‌توان بعدا بروزرسانی کرد)
+                    measurer.textContent = 'ـ';
+                    const kashidaWidth = measurer.getBoundingClientRect().width || 6;
+
+                    for (let p = 0; p < paragraphs.length; p++) {
+                        const para = paragraphs[p].trim();
+                        if (!para) { outParas.push(''); continue; }
+                        const words = para.split(/\s+/);
+                        const lines = [];
+                        let cur = [];
+                        for (let i = 0; i < words.length; i++) {
+                            const w = words[i];
+                            // test joining with next word
+                            const candidate = cur.length === 0 ? w : (cur.join(' ') + ' ' + w);
+                            measurer.textContent = candidate;
+                            const candWidth = measurer.getBoundingClientRect().width;
+                            if (candWidth <= targetPx) {
+                                // هنوز جا دارد
+                                cur.push(w);
+                            } else {
+                                // flush current as line
+                                if (cur.length === 0) {
+                                    // یک کلمه طولانی تر از targetPx — آن را روی خط قرار می‌دهیم (بدون شکستن)
+                                    lines.push(w);
+                                } else {
+                                    let line = cur.join(' ');
+                                    if (kashidaEnabled) {
+                                        // محاسبه کمبود پیکسل
+                                        measurer.textContent = line;
+                                        const curW = measurer.getBoundingClientRect().width;
+                                        let deficitPx = Math.max(0, targetPx - curW);
+                                        let approxNeeded = Math.ceil(deficitPx / kashidaWidth);
+                                        if (approxNeeded > 0) {
+                                            // توزیع roughly بین کلمات داخل خط
+                                            line = fillLineWithKashidaForPixels(line, approxNeeded, maxPerWord);
+                                            // بعد از جاگذاری، ممکن است عرض از حد بگذرد؛ اگر هنوز کمتر است، تلاش مجدد
+                                            measurer.textContent = line;
+                                            const newW = measurer.getBoundingClientRect().width;
+                                            if (newW < targetPx) {
+                                                // تلاش اضافه، اما محدود (اغلب کاهش نخواهد داشت)
+                                                const extraNeeded = Math.ceil((targetPx - newW) / kashidaWidth);
+                                                if (extraNeeded > 0) line = fillLineWithKashidaForPixels(line, extraNeeded, maxPerWord);
+                                            }
+                                        }
+                                        log(`پاراگراف ${p} خط ایجاد شد: words=${cur.length}, deficit=${deficitPx.toFixed(1)}px, approx=${approxNeeded}`);
+                                    }
+                                    lines.push(line);
+                                    // reset cur to current word
+                                    cur = [w];
+                                }
+                            }
+                        }
+                        // flush last
+                        if (cur.length > 0) {
+                            let line = cur.join(' ');
+                            if (kashidaEnabled) {
+                                measurer.textContent = line;
+                                const curW = measurer.getBoundingClientRect().width;
+                                let deficitPx = Math.max(0, targetPx - curW);
+                                let approxNeeded = Math.ceil(deficitPx / kashidaWidth);
+                                if (approxNeeded > 0) {
+                                    line = fillLineWithKashidaForPixels(line, approxNeeded, maxPerWord);
+                                }
+                                log(`پاراگراف ${p} خط آخر: words=${cur.length}, deficit=${deficitPx.toFixed(1)}px, approx=${approxNeeded}`);
+                            }
+                            lines.push(line);
+                        }
+
+                        outParas.push(lines.join('\n'));
+                        log(`پاراگراف ${p}: ${words.length} کلمه → ${lines.length} خط (mode a)`);
+                    }
+                    return outParas.join('\n\n');
+                }
+
+                // توزیع تعداد مشخصی کشیده (approxCount) داخل یک خط (برای روش a)
+                function fillLineWithKashidaForPixels(line, approxCount, maxPerWord) {
+                    if (approxCount <= 0) return line;
+                    const words = line.split(' ');
+                    // ابتدا موقعیت‌های درون کلمه را بیاب
+                    const wordPositions = words.map(w => {
+                        const { core } = stripTrailingPunct(w);
+                        const poss = [];
+                        for (let i = 0; i < core.length - 1; i++) {
+                            if (eligibleLetters.has(core[i])) poss.push(i);
+                        }
+                        return poss;
+                    });
+                    // تلاش برای چرخاندن و قرار دادن kashida
+                    let placed = 0;
+                    let wordIdx = 0;
+                    let attempts = 0;
+                    const maxAttempts = approxCount * 20 + 50;
+                    while (placed < approxCount && attempts < maxAttempts) {
+                        const idx = wordIdx % words.length;
+                        const poss = wordPositions[idx];
+                        if (poss && poss.length > 0) {
+                            // قرار دادن در اولین موقعیت که هنوز کشیده ندارد (ساده)
+                            let w = words[idx];
+                            const { core, trailing } = stripTrailingPunct(w);
+                            const chars = Array.from(core);
+                            // پیدا کن اولین موقعیت که هنوز کشیده نشده
+                            let placedInWord = 0;
+                            for (let p of poss) {
+                                // اگر قبلا کشیده اضافه نشده باشد
+                                if (!chars[p].includes('ـ') && placedInWord < maxPerWord) {
+                                    chars[p] = chars[p] + 'ـ';
+                                    words[idx] = chars.join('') + trailing;
+                                    placed++;
+                                    placedInWord++;
+                                    break;
+                                }
+                            }
+                        }
+                        wordIdx++;
+                        attempts++;
+                        // اگر بعد از یک دور کامل هیچ کشیده‌ای قرار نگرفته باشه => break
+                        if (attempts > words.length && placed === 0) break;
+                    }
+                    return words.join(' ');
+                }
+
+                // دکمه‌ها
+                processBtn.addEventListener('click', processAll);
+                clearBtn.addEventListener('click', () => { output.textContent = ''; log('خروجی پاک شد.'); });
+
+                copyBtn.addEventListener('click', () => {
+                    const sel = window.getSelection();
+                    const range = document.createRange();
+                    range.selectNodeContents(output);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                    try {
+                        document.execCommand('copy');
+                        sel.removeAllRanges();
+                        log('خروجی در کلیپ‌بورد کپی شد.');
+                    } catch (e) {
+                        log('کپی نشد: ' + (e.message || e));
+                    }
+                });
+
+                // اولیه: مقداردهی ابزارها
+                (function init() {
+                    // measurer style همسان با output بگذار
+                    const cs = window.getComputedStyle(output);
+                    measurer.style.fontFamily = cs.fontFamily;
+                    measurer.style.fontSize = cs.fontSize;
+                    measurer.style.lineHeight = cs.lineHeight;
+                })();
+
+            })();
+        </script>
+
+    </body>
+
+</html>
